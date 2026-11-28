@@ -102,7 +102,8 @@ def create_processed_record(
     answers,
     document_candidates
 ):
-    best_candidate = document_candidates[0]
+    # best_candidate = document_candidates[0]
+    best_candidate = document_candidates[0] if document_candidates else None
     best_window_candidate = window["candidate_spans"][0] if window["candidate_spans"] else None
 
     return {
@@ -131,8 +132,10 @@ def create_processed_record(
         "best_window_candidate": best_window_candidate,
         "best_candidate": best_candidate,
         "is_ambiguous": len(document_candidates) > 1,
-        "best_candidate_pseudo_ground_truth_box_pixel": best_candidate["box_pixel"],
-        "best_candidate_pseudo_ground_truth_box_normalized": best_candidate["box_normalized"],
+        # "best_candidate_pseudo_ground_truth_box_pixel": best_candidate["box_pixel"],
+        "best_candidate_pseudo_ground_truth_box_pixel": best_candidate["box_pixel"] if best_candidate else None,
+        # "best_candidate_pseudo_ground_truth_box_normalized": best_candidate["box_normalized"],
+        "best_candidate_pseudo_ground_truth_box_normalized": best_candidate["box_normalized"] if best_candidate else None,
         "candidate_pseudo_ground_truth_boxes_pixel": [candidate["box_pixel"] for candidate in document_candidates],
         "candidate_pseudo_ground_truth_boxes_normalized": [candidate["box_normalized"] for candidate in document_candidates]
     }
@@ -151,7 +154,8 @@ def preprocess_split(
     span_tolerance=2,
     max_answer_words=15,
     max_candidates=20,
-    low_confidence_penalty=0.2
+    low_confidence_penalty=0.2,
+    keep_unmatched=False
 ):
     project_root = Path(project_root).resolve()
     annotation_path = Path(annotation_path)
@@ -247,7 +251,9 @@ def preprocess_split(
                     "question": question,
                     "answers": answers
                 })
-            continue
+            # continue
+            if not keep_unmatched:
+                continue
 
         words = [word["text"] for word in ocr_words]
         confidence_labels = [word.get("confidence_label") for word in ocr_words]

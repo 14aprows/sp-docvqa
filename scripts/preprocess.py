@@ -17,6 +17,11 @@ def parse_args():
         required=True,
         help="Path to the YAML config file",
     )
+    parser.add_argument("--split", choices=["train", "val", "val_eval"])
+    parser.add_argument("--keep-unmatched", action="store_true")
+    parser.add_argument("--max-words", type=int)
+    parser.add_argument("--stride", type=int)
+    parser.add_argument("--output")
     return parser.parse_args()
 
 def validate_box(box, record_id):
@@ -71,7 +76,12 @@ def print_report(name, report):
         print(f"  {key}: {formatted}")
 
 def main():
-    config = load_config(parse_args().config)
+    # config = load_config(parse_args().config)
+    args = parse_args()
+    config = load_config(args.config)
+    if args.keep_unmatched and args.split != "val_eval":
+        raise ValueError("--keep-unmatched requires --split val_eval")
+
     data_config = config["data"]
     preprocessing_config = config["preprocessing"]
 
@@ -94,6 +104,9 @@ def main():
         if not path.exists():
             raise FileNotFoundError(f"Preprocessing input not found: {path}")
 
+    if args.output is not None and args.split is None:
+        raise ValueError("--output requires --split")
+
     common_arguments = {
         "project_root": ROOT,
         "max_words": preprocessing_config["max_words"],
@@ -104,6 +117,11 @@ def main():
         "max_candidates": preprocessing_config["max_candidates"],
         "low_confidence_penalty": preprocessing_config["low_confidence_penalty"],
     }
+    if args.max_words is not None:
+        common_arguments["max_words"] = args.max_words
+    if args.stride is not None:
+        common_arguments["stride"] = args.stride
+
     jobs = (
         {
             "name": "train",
@@ -136,6 +154,13 @@ def main():
 
     for job in jobs:
         name = job.pop("name")
+        if args.split is not None and name != args.split:
+            continue
+        if args.keep_unmatched:
+            job["keep_unmatched"] = True
+        if args.output is not None:
+            job["output_path"] = resolve_path(args.output)
+
         output_path = job["output_path"]
         report = preprocess_split(**common_arguments, **job)
         print_report(name, report)
