@@ -24,6 +24,7 @@ def parse_args():
     parser.add_argument("--data", default=None)
     parser.add_argument("--output-dir", default=None)
     parser.add_argument("--max-questions", type=int, default=None)
+    parser.add_argument("--text-only", action="store_true")
     return parser.parse_args()
 
 def load_records(path):
@@ -73,6 +74,14 @@ def select_best_prediction(predictions):
             else float("-inf")
         ),
     )
+
+def summarize_text(results):
+    count = len(results)
+    return {
+        "question_count": count,
+        "anls": sum(row["anls"] for row in results) / count if count else 0.0,
+        "exact_match": sum(row["exact_match"] for row in results) / count if count else 0.0
+    }
 
 def main():
     args = parse_args()
@@ -135,6 +144,11 @@ def main():
             predicted_bbox=best_prediction["bbox_normalized"],
             pseudo_ground_truth_bboxes=pseudo_ground_truth_boxes,
         )
+        if args.text_only:
+            metrics = {
+                "anls": metrics["anls"],
+                "exact_match": metrics["exact_match"]
+            }
         question_types = get_question_types(representative)
         is_ambiguous = bool(representative.get("is_ambiguous"))
 
@@ -166,19 +180,29 @@ def main():
         ambiguity_group = "ambiguous" if is_ambiguous else "non_ambiguous"
         results_by_ambiguity[ambiguity_group].append(result)
 
+    summarize = summarize_text if args.text_only else summarize_metrics
     summary = {
         "pipeline": config["pipeline"]["name"],
         "checkpoint": str(checkpoint_path),
         "dataset": str(data_path),
-        "overall": summarize_metrics(predictions),
+
+        # "overall": summarize_metrics(predictions),
+        "overall": summarize(predictions),
+
         "per_question_type": {
-            question_type: summarize_metrics(results)
+            # question_type: summarize_metrics(results)
+            question_type: summarize(results)
             for question_type, results in sorted(results_by_type.items())
         },
-        "ambiguity_statistics": {
+
+        # "ambiguity_statistics": {
+        #     group: summarize_metrics(results_by_ambiguity[group])
+        #     for group in ("ambiguous", "non_ambiguous")
+        # },
+        "ambiguity_statistics": {} if args.text_only else {
             group: summarize_metrics(results_by_ambiguity[group])
             for group in ("ambiguous", "non_ambiguous")
-        },
+        }
     }
 
     output_dir.mkdir(parents=True, exist_ok=True)
