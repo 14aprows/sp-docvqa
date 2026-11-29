@@ -155,7 +155,8 @@ def preprocess_split(
     max_answer_words=15,
     max_candidates=20,
     low_confidence_penalty=0.2,
-    keep_unmatched=False
+    keep_unmatched=False,
+    normalized_only=False
 ):
     project_root = Path(project_root).resolve()
     annotation_path = Path(annotation_path)
@@ -233,6 +234,7 @@ def preprocess_split(
             report["empty_ocr"] += 1
             continue
 
+        # Apply the matching rule from the config.
         match_result = match_answers(
             words=ocr_words,
             answer_candidates=answers,
@@ -240,7 +242,8 @@ def preprocess_split(
             span_tolerance=span_tolerance,
             max_answer_words=max_answer_words,
             max_candidates=max_candidates,
-            low_confidence_penalty=low_confidence_penalty
+            low_confidence_penalty=low_confidence_penalty,
+            normalized_only=normalized_only
         )
         if not match_result["matched"]:
             report["answer_not_matched"] += 1
@@ -325,6 +328,7 @@ def preprocess_split(
         "max_answer_words": max_answer_words,
         "max_candidates": max_candidates,
         "low_confidence_penalty": low_confidence_penalty,
+        "normalized_only": normalized_only,
         "report": report,
         "error_examples": error_examples,
         "data": processed_records

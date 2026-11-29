@@ -1,0 +1,63 @@
+pipeline:
+  name: SP-DocVQA for LayoutLMv3
+
+data:
+  train_annotation_path: data/raw/annotations/train_v1.0_withQT.json
+  val_annotation_path: data/raw/annotations/val_v1.0_withQT.json
+  train_image_dir: data/raw/images
+  val_image_dir: data/raw/images
+  train_ocr_dir: data/raw/ocr
+  val_ocr_dir: data/raw/ocr
+  train_path: data/processed/normalized_train.json
+  val_path: data/processed/normalized_val.json
+  val_eval_path: data/processed/normalized_val_eval.json
+
+preprocessing:
+  max_words: 150
+  stride: 60
+  fuzzy_threshold: 0.85
+  span_tolerance: 2
+  max_answer_words: 15
+  max_candidates: 20
+  low_confidence_penalty: 0.2
+  train_positive_only: true
+  val_positive_only: true
+  val_eval_positive_only: false
+  # Keep only normalized exact matches
+  normalized_only: true
+
+model:
+  pretrained_model: microsoft/layoutlmv3-base
+  local_files_only: false
+  max_length: 512
+  adapter_size: 256
+  confidence_size: 32
+  dropout: 0.1
+  use_oca: false
+  use_mcs: false
+
+training:
+  output_dir: outputs/checkpoints/normalized
+  resume_from: null
+  seed: 42
+  epochs: 5
+  train_batch_size: 8
+  val_batch_size: 2
+  gradient_accumulation_steps: 1
+  backbone_learning_rate: 1.0e-05
+  new_layers_learning_rate: 1.0e-05
+  weight_decay: 0.001
+  warmup_ratio: 0.048
+  max_grad_norm: 1.0
+  mixed_precision: true
+  num_workers: 0
+  early_stopping_patience: 2
+  early_stopping_min_delta: 0.001
+
+inference:
+  max_answer_tokens: 30
+  top_k: 20
+
+evaluation:
+  checkpoint_path: outputs/checkpoints/normalized/best
+  output_dir: outputs/evaluation/normalized
