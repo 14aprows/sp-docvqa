@@ -1,4 +1,3 @@
-from math import isfinite
 from pathlib import Path
 from typing import Any, Dict
 
@@ -17,19 +16,14 @@ class LayoutLMv3QAPredictor:
         device,
         max_length: int = 512,
         max_answer_tokens=30,
-        top_k=20,
-        length_penalty=0.0
+        top_k=20
     ):
-        if not isfinite(length_penalty) or length_penalty < 0:
-            raise ValueError("Length penalty must be a finite, non-negative number.")
-
         self.model = model.to(device)
         self.processor = processor
         self.device = device
         self.max_length = max_length
         self.max_answer_tokens = max_answer_tokens
         self.top_k = top_k
-        self.length_penalty = length_penalty
         self.model.eval()
 
     def _find_best_span(
@@ -66,8 +60,6 @@ class LayoutLMv3QAPredictor:
                     continue
 
                 score = (start_log_probabilities[start_token] + end_log_probabilities[end_token]).item()
-                # Subtract a penalty for each token after the first.
-                score -= self.length_penalty * (span_length - 1)
                 if score > best_score:
                     best_score = score
                     best_span = (start_token, end_token, best_score)

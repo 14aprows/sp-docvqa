@@ -25,7 +25,6 @@ def parse_args():
     parser.add_argument("--output-dir", default=None)
     parser.add_argument("--max-questions", type=int, default=None)
     parser.add_argument("--text-only", action="store_true")
-    parser.add_argument("--length-penalty", type=float, default=0.0)
     return parser.parse_args()
 
 def load_records(path):
@@ -121,7 +120,6 @@ def main():
         max_length=model_config["max_length"],
         max_answer_tokens=inference_config["max_answer_tokens"],
         top_k=inference_config["top_k"],
-        length_penalty=args.length_penalty
     )
 
     predictions = []
@@ -187,7 +185,6 @@ def main():
         "pipeline": config["pipeline"]["name"],
         "checkpoint": str(checkpoint_path),
         "dataset": str(data_path),
-        "length_penalty": args.length_penalty,
 
         # "overall": summarize_metrics(predictions),
         "overall": summarize(predictions),
