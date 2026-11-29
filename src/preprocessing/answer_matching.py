@@ -208,8 +208,7 @@ def match_answers(
     span_tolerance=2,
     max_answer_words=15,
     max_candidates=20,
-    low_confidence_penalty=0.2,
-    normalized_only=False
+    low_confidence_penalty=0.2
 ):
     if isinstance(answer_candidates, str):
         answer_candidates = [answer_candidates]
@@ -225,14 +224,7 @@ def match_answers(
             answer,
             low_confidence_penalty
         )
-        # Use only normalized exact matches for this experiment.
-        if normalized_only:
-            answer_matches = [
-                candidate
-                for candidate in answer_matches
-                if candidate["match_type"] == "normalized_exact"
-            ]
-        elif not answer_matches:
+        if not answer_matches:
             answer_matches = find_fuzzy_candidates(
                 words=words,
                 answer=answer,

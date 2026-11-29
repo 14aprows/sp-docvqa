@@ -116,8 +116,6 @@ def main():
         "max_answer_words": preprocessing_config["max_answer_words"],
         "max_candidates": preprocessing_config["max_candidates"],
         "low_confidence_penalty": preprocessing_config["low_confidence_penalty"],
-        # Read the optional normalized-only setting.
-        "normalized_only": preprocessing_config.get("normalized_only", False)
     }
     if args.max_words is not None:
         common_arguments["max_words"] = args.max_words
