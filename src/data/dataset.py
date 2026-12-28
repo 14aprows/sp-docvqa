@@ -47,7 +47,8 @@ class SPDocVQADataset(Dataset):
         processor,
         max_length: int = 512,
         max_candidates: int = None,
-        require_candidates: bool = True
+        require_candidates: bool = True,
+        filter_unreachable_candidates: bool = False
     ):
         self.json_path = Path(json_path).resolve()
         self.project_root = self.json_path.parents[2]
@@ -77,12 +78,47 @@ class SPDocVQADataset(Dataset):
         if self.max_candidates <= 0:
             raise ValueError("max_candidates must be greater than 0.")
 
+        self.filtered_unreachable_count = 0
+        if filter_unreachable_candidates and self.require_candidates:
+            original_count = len(self.records)
+            self.records = [
+                record for record in self.records
+                if self._has_visible_candidate(record)
+            ]
+            self.filtered_unreachable_count = original_count - len(self.records)
+            if not self.records:
+                raise ValueError(f"No samples with visible answer candidates: {self.json_path}")
+
     def __len__(self) -> int:
         return len(self.records)
 
     def _resolve_image_path(self, image_path):
         path = Path(image_path)
         return path if path.is_absolute() else self.project_root / path
+
+    def _has_visible_candidate(self, record):
+        if not record.get("candidate_spans"):
+            return False
+
+        encoding = self.processor.tokenizer(
+            str(record["question"]),
+            record["words"],
+            boxes=record["boxes"],
+            truncation="only_second",
+            max_length=self.max_length
+        )
+        word_ids = encoding.word_ids()
+        sequence_ids = encoding.sequence_ids()
+        for candidate in record["candidate_spans"]:
+            start_token, end_token = find_token_span(
+                word_ids=word_ids,
+                sequence_ids=sequence_ids,
+                answer_start_word=int(candidate["start_word"]),
+                answer_end_word=int(candidate["end_word"])
+            )
+            if start_token is not None and end_token is not None:
+                return True
+        return False
 
     def _encode_candidates(self, record, word_ids, sequence_ids):
         starts = torch.zeros(self.max_candidates, dtype=torch.long)

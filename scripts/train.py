@@ -88,6 +88,7 @@ def main():
         "max_length": model_config["max_length"],
         "max_candidates": preprocessing_config["max_candidates"],
         "require_candidates": True,
+        "filter_unreachable_candidates": True,
     }
     train_dataset = SPDocVQADataset(
         json_path=str(train_path),
@@ -142,6 +143,8 @@ def main():
     print("Device:", device)
     print("Train samples:", len(train_dataset))
     print("Validation samples:", len(val_dataset))
+    print("Train windows skipped after tokenization:", train_dataset.filtered_unreachable_count)
+    print("Validation windows skipped after tokenization:", val_dataset.filtered_unreachable_count)
     print("Model source:", model_source)
 
     trainer = LayoutLMv3Trainer(

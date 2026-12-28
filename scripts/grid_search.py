@@ -1,5 +1,6 @@
 import copy
 import csv
+import hashlib
 import json
 import shutil
 import subprocess
@@ -31,6 +32,22 @@ def save_config(config, path):
     with path.open("w", encoding="utf-8") as file:
         yaml.safe_dump(config, file, sort_keys=False)
 
+def get_output_dir(config_name, run_config):
+    output_root = ROOT / "outputs" / "grid_search"
+    default_dir = output_root / config_name
+    default_config_path = default_dir / "grid_config.yaml"
+    if not default_config_path.is_file():
+        return default_dir
+
+    with default_config_path.open("r", encoding="utf-8") as file:
+        if yaml.safe_load(file) == run_config:
+            return default_dir
+
+    fingerprint = hashlib.sha256(
+        yaml.safe_dump(run_config, sort_keys=True).encode("utf-8")
+    ).hexdigest()[:10]
+    return output_root / f"{config_name}_{fingerprint}"
+
 def main():
     config_path = ROOT / "configs" / "layoutlmv3_full.yaml"
     with config_path.open("r", encoding="utf-8") as file:
@@ -58,16 +75,17 @@ def main():
     }
 
     config_name = config_names[(use_oca, use_mcs)]
-    output_dir = ROOT / "outputs" / "grid_search" / config_name
-    output_dir.mkdir(parents=True, exist_ok=True)
-    best_dir = output_dir / "best_model"
-    results_path = output_dir / "results.csv"
-    run_config_path = output_dir / "grid_config.yaml"
     run_config = {
         "base_config": base_config,
         "grid": grid,
         "parameter_order": [[section, name] for section, name, _ in parameters]
     }
+    output_dir = get_output_dir(config_name, run_config)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    print(f"Grid output: {output_dir}")
+    best_dir = output_dir / "best_model"
+    results_path = output_dir / "results.csv"
+    run_config_path = output_dir / "grid_config.yaml"
 
     prepared_data = {}
     rows = []
@@ -147,12 +165,34 @@ def main():
     print(f"Completed trials: {len(completed_trials)}")
 
     for index, trial_dir, trial_config, data_key in pending_trials:
+        needs_preprocessing = data_key not in prepared_data
+        previous_config_path = trial_dir / "config.yaml"
+        if needs_preprocessing and previous_config_path.is_file():
+            with previous_config_path.open("r", encoding="utf-8") as file:
+                previous_config = yaml.safe_load(file)
+            source_data_matches = all(
+                previous_config["data"].get(name) == value
+                for name, value in trial_config["data"].items()
+                if name not in ("train_path", "val_path", "val_eval_path")
+            )
+            previous_data_paths = {
+                name: previous_config["data"][name]
+                for name in ("train_path", "val_path", "val_eval_path")
+            }
+            if (
+                previous_config.get("preprocessing") == trial_config["preprocessing"]
+                and source_data_matches
+                and all((ROOT / path).is_file() for path in previous_data_paths.values())
+            ):
+                prepared_data[data_key] = previous_data_paths
+                needs_preprocessing = False
+                print(f"Reusing preprocessed data from {trial_dir.name}")
+
         if trial_dir.exists():
             trial_dir.rename(output_dir / f"{trial_dir.name}_interrupted_{run_id}")
 
         trial_dir.mkdir()
         row = {"trial": trial_dir.name}
-        needs_preprocessing = data_key not in prepared_data
         if needs_preprocessing:
             number = len(prepared_data) + 1
             prefix = f"data/processed/{config_name}_{run_id}_{number:02d}"
